@@ -1,5 +1,59 @@
 # История изменений
 
+## v1.0
+
+### Добавлено
+
+- **Все 50 стандартных эффектов QMK RGB Matrix**: Solid Color, Alphas Mods,
+  Gradient, Breathing, цветные полосы, Cycle-эффекты, Dual Beacon,
+  Rainbow Beacon, Flower Blooming, Raindrops, Hue-эффекты, Pixel Rain/Flow/
+  Fractal, Typing Heatmap, Digital Rain, Solid Reactive, Splash, Starlight
+  и Riverflow.
+- **Индикаторы `Caps Lock` / `Scroll Lock` / `Win Lock`**. Они подключены
+  как R/B/G-каналы свободного узла `[0, 13]` (колонка `C15`, строка F) и
+  добавлены в RGB Matrix как 88-й светодиод. Больше не горят вместе с
+  подсветкой и не зависят от активного эффекта.
+- **`Fn+Win` — Win Lock**: блокирует клавишу Windows, состояние
+  сохраняется в EEPROM. Индикатор `Win Lock` показывает состояние.
+- **VIA-сборка** (`-km via`): динамическая раскладка, макросы, кастомное
+  меню `Lighting` на все 50 эффектов (стандартное меню VIA отстаёт от
+  прошивки и путает ID эффектов).
+- `via/70-dexp-mace-via.rules` — udev-правило для raw-HID, без него
+  Chrome/WebHID не может открыть интерфейс VIA на Linux.
+
+### Изменено
+
+- `RGB_MATRIX_LED_COUNT` увеличен с 87 до 88: 87 клавиш + 3 индикатора.
+- `RGB_MATRIX_DEFAULT_MODE` — `RGB_MATRIX_SOLID_COLOR`.
+- `Fn+Scroll Lock` теперь листает стандартные эффекты QMK, а не 19
+  OEM-режимов.
+- В `keyboard.json` включены все `ENABLE_RGB_MATRIX_*`; OEM-эффекты
+  `RGB_MATRIX_CUSTOM_KB` отключены.
+
+### Исправлено
+
+- Индикаторы больше не «подсвечиваются» вместе с F-рядом: они управляются
+  отдельными каналами через `rgb_matrix_indicators_user()`.
+- Win Lock сохраняется между переподключениями USB.
+- **Индикаторы в режиме `All Off`.** VIA выключает подсветку через
+  `rgb_matrix_disable()`, а QMK для эффекта 0 не вызывает хуки индикаторов
+  и перестаёт флашить буфер светодиодов. Теперь `housekeeping_task_user()`
+  дорисовывает LED 87 и сам отдаёт буфер драйверу, поэтому Caps/Scroll/Win
+  горят и при полностью выключенной подсветке.
+- **udev-правило переименовано в `70-dexp-mace-via.rules`.**
+  `TAG+="uaccess"` из файла с номером ≥ 73 не срабатывает: встроенный
+  `uaccess` запускается из `73-seat-late.rules` раньше, тег в базе udev
+  появляется, а ACL пользователю не выдаётся. Номер 70 гарантирует ACL
+  после переподключения, без `chmod 666`.
+
+### Известные проблемы
+
+- На Linux для VIA нужно udev-правило (см. `via/README.md`).
+- VIA может немного подтормаживать при сохранении — SN32 + raw HID.
+- Максимальная яркость ограничена аппаратно (см. `docs/lighting.md`).
+- `rgb_matrix_kb.inc` с OEM-эффектами оставлен для истории, но не
+  компилируется.
+
 ## v0.3.1
 
 ### Исправлено

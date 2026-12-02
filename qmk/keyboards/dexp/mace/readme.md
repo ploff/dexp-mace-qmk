@@ -22,8 +22,8 @@ The right-hand columns are `B15` (PrtSc/Ins/Del/Left), `B13`
 
 ## Lighting
 
-The firmware reproduces the original 19 lighting modes from the HFD/RKGK890
-firmware. All 87 LEDs and all six rows are mapped.
+The firmware uses the standard QMK RGB Matrix effect set (all 50 effects).
+The OEM 19-mode effect file is kept for reference but is no longer compiled.
 
 ```text
 Fn+Scroll Lock  next mode
@@ -31,25 +31,22 @@ Fn+Home         next colour
 Fn+Up / Down    brightness
 Fn+Left / Right speed
 Fn+W            swap WASD with arrows
+Fn+Win          lock the Windows key
 ```
 
-RGB row channels (`SN32F2XX_RGB_MATRIX_ROW_PINS`, order R/B/G):
+The Caps Lock, Scroll Lock and Win Lock LEDs are driven as the R/B/G
+channels of the otherwise unused `(row 0, C15)` matrix node (RGB matrix
+LED 87), matching the OEM shared-matrix wiring.
 
-| Row | U4 pins | QMK |
-|---|---|---|
-| F | 25, 26, 27 | A8, A9, A10 |
-| digits | 28, 29, 30 | A11, A12, A13 |
-| QWERTY | 31, 32, 34 | A14, A15, B0 |
-| ASDF | 35, 36, 37 | B1, B2, B3 |
-| ZXCV | 38, 39, 41 | B4, B7, B5 |
-| bottom | 51, 48, 44 | D3, B14, B10 |
+They stay active when the backlight is off (`All Off` in VIA, or
+`rgb_matrix_disable()`): the keymap redraws LED 87 from
+`housekeeping_task_user()` and flushes the driver itself, because QMK
+skips the indicator hooks for effect 0. The Windows lock state persists
+in EEPROM, so the blue LED comes back after a replug if the lock is on.
 
-`SOFTWARE_PWM` is required (no hardware PWM on `B12/B13/B15`).
-`MATRIX_UNSELECT_DRIVE_HIGH` prevents the pressed key from holding the
-shared LED column low.
-
-Known issue: the Caps/Scroll/Win indicator LEDs still light together with
-the backlight; their control pins are not mapped in QMK yet.
+The RGB channel pins are the verified shared-matrix wiring. If the LEDs
+stay dark, adjust `SN32F2XX_RGB_MATRIX_ROW_PINS` in `config.h`; the release
+docs contain the full procedure.
 
 ## Layout
 
@@ -64,6 +61,5 @@ play/pause, stop, volume +/−, mute, calculator. See
 qmk compile -kb dexp/mace -km default
 ```
 
-Requires the SonixQMK fork (`sn32_develop` or compatible) and the driver
-patch `qmk/patches/0001-sn32f2xx-shared-matrix.patch` (without it the
-pressed key's column flashes at full brightness).
+Requires the SonixQMK fork (`sn32_develop` or compatible); mainline QMK does
+not have the SN32F248B port or the `sn32f2xx` LED driver.

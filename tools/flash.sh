@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Flash the DEXP Mace firmware through the Sonix bootloader (0c45:7040).
+# Defaults to the VIA build; pass another file to override.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-FW="${1:-$HERE/firmware/dexp_mace_default.bin}"
+FW="${1:-$HERE/firmware/dexp_mace_via.bin}"
 SONIX="${SONIX:-sonixflasher}"
 
 if [[ ! -f "$FW" ]]; then

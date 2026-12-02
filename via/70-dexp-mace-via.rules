@@ -1,0 +1,12 @@
+# DEXP Mace (1209:0001) — raw HID for VIA/WebHID.
+#
+# VIA talks to the raw HID interface (usage page 0xFF60); without this rule
+# /dev/hidrawN belongs to root and Chrome/WebHID cannot open it.
+#
+# The file number MUST stay below 73.  systemd runs the builtin "uaccess"
+# from /usr/lib/udev/rules.d/73-seat-late.rules, so TAG+="uaccess" added by
+# a 99-* rule is applied too late: the tag appears in `udevadm info`, but no
+# ACL is granted and the node stays root-only (which is why a manual
+# `chmod 666 /dev/hidrawN` "fixes" it until replug).  That is why this file
+# is 70-* and not 99-*.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="0001", TAG+="uaccess", MODE="0660"

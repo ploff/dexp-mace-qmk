@@ -17,11 +17,12 @@
 /* DEXP Mace (RKGK890) — matrix found by pin probing.
  *
  * The Fn layer follows the original manual:
- *   Fn+Scroll Lock  — next lighting mode (19 modes)
+ *   Fn+Scroll Lock  — next QMK RGB Matrix effect
  *   Fn+Home         — next preset colour
  *   Fn+Up / Fn+Down — brightness + / -
  *   Fn+Left / Right — effect speed - / +
  *   Fn+W            — swap WASD with the arrow keys
+ *   Fn+Win          — lock/unlock the Windows key (Win Lock indicator)
  *   Fn+Esc          — bootloader (the original key resets settings)
  */
 #include QMK_KEYBOARD_H
@@ -29,6 +30,7 @@
 enum mace_keycodes {
     MACE_COLOR_NEXT = SAFE_RANGE,
     MACE_WASD_SWAP,
+    MACE_WIN_LOCK,
 };
 
 enum layer_names { _BASE, _FN };
@@ -37,6 +39,7 @@ typedef union {
     uint32_t raw;
     struct {
         uint32_t wasd_swapped : 1;
+        uint32_t win_locked : 1;
     };
 } user_config_t;
 
@@ -57,7 +60,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
         { KC_TRNS, KC_TRNS, MACE_WASD_SWAP, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS },
         { KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS },
         { KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, RM_VALU, KC_TRNS },
-        { KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, RM_SPDD, RM_VALD, RM_SPDU },
+        { KC_TRNS, MACE_WIN_LOCK, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, RM_SPDD, RM_VALD, RM_SPDU },
     },
 };
 
@@ -97,6 +100,20 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
             user_config.wasd_swapped = !user_config.wasd_swapped;
             eeconfig_update_user(user_config.raw);
         }
+        return false;
+    }
+
+    if (keycode == MACE_WIN_LOCK) {
+        if (record->event.pressed) {
+            user_config.win_locked = !user_config.win_locked;
+            eeconfig_update_user(user_config.raw);
+        }
+        return false;
+    }
+
+    /* Swallow the Windows keys while Win Lock is on.  Fn+Win still works
+     * because that position is MACE_WIN_LOCK on the Fn layer. */
+    if (user_config.win_locked && (keycode == KC_LGUI || keycode == KC_RGUI)) {
         return false;
     }
 
@@ -143,4 +160,36 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     }
 
     return true;
+}
+
+/* The three lock LEDs are wired as the R/B/G channels of the otherwise
+ * unused (row 0, C15) matrix node.  They are therefore ordinary RGB matrix
+ * LEDs at index 87; the channel names do not match the LED colours, they
+ * just select Caps/Scroll/Win. */
+static void mace_update_lock_leds(void) {
+    led_t led_state = host_keyboard_led_state();
+
+    rgb_matrix_set_color(87,
+                         led_state.scroll_lock ? 255 : 0,
+                         led_state.caps_lock ? 255 : 0,
+                         user_config.win_locked ? 255 : 0);
+}
+
+bool rgb_matrix_indicators_user(void) {
+    mace_update_lock_leds();
+    return false;
+}
+
+/* "All Off" in VIA disables the RGB matrix instead of selecting an effect.
+ * QMK then renders effect 0, skips both indicator hooks and stops flushing
+ * the LED buffer, so the lock LEDs would stay dark.  Drive them from here
+ * as well; the driver's flush only copies the buffer when something has
+ * actually changed. */
+void housekeeping_task_user(void) {
+    if (rgb_matrix_is_enabled() || rgb_matrix_get_suspend_state()) {
+        return;
+    }
+
+    mace_update_lock_leds();
+    rgb_matrix_update_pwm_buffers();
 }
